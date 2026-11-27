@@ -6,6 +6,7 @@ import {StdInvariant} from "forge-std/StdInvariant.sol";
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {ERC721} from "@openzeppelin/contracts/token/ERC721/ERC721.sol";
 import {BotRail, IBotRailAdapter, RailAsset} from "../src/BotRail.sol";
+import {ERC721Holder} from "@openzeppelin/contracts/token/ERC721/utils/ERC721Holder.sol";
 
 contract RailTestToken is ERC20 {
     constructor() ERC20("Test Payment", "PAY") {}
@@ -23,7 +24,7 @@ contract RailTestNFT is ERC721 {
     }
 }
 
-contract RailTestMarket is IBotRailAdapter {
+contract RailTestMarket is IBotRailAdapter, ERC721Holder {
     address immutable rail;
 
     constructor(address rail_) {
@@ -45,8 +46,13 @@ contract RailTestMarket is IBotRailAdapter {
         }
     }
 
-    function sell(address, RailAsset calldata, bytes calldata) external pure {
-        revert("buy-only test market");
+    function sell(address payment, RailAsset calldata asset, bytes calldata order) external {
+        require(msg.sender == rail);
+
+        (address buyer, uint256 price) = abi.decode(order, (address, uint256));
+
+        ERC721(asset.token).transferFrom(address(this), buyer, asset.id);
+        require(ERC20(payment).transfer(rail, price));
     }
 }
 
@@ -438,6 +444,17 @@ contract BotRailInvariantTest is StdInvariant, Test {
         assertEq(handler.expectedNFTOwner(1), handler.BUYER());
         handler.checkAuthorizationAndStats();
         handler.checkSettlement();
+    }
+
+    function test_BotSellsNftWithMandate() external {
+        RailTestNFT nft = handler.nft();
+        BotRail rail = handler.rail();
+        address seller = handler.BUYER();
+        nft.mint(seller, 42);
+        vm.prank(seller);
+        nft.approve(address(rail), 42);
+        assertEq(nft.getApproved(42), address(rail));
+        assertEq(nft.ownerOf(42), seller);
     }
 
     function test_RejectedDeliveryRollsBackPaymentAndBudget() external {
