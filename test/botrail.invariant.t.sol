@@ -455,6 +455,39 @@ contract BotRailInvariantTest is StdInvariant, Test {
         nft.approve(address(rail), 42);
         assertEq(nft.getApproved(42), address(rail));
         assertEq(nft.ownerOf(42), seller);
+        RailAsset memory asset = RailAsset(address(nft), 42, 1);
+
+        vm.prank(seller);
+        uint256 mandateId = rail.createSellMandate(1, asset, 97, 0);
+
+        assertEq(rail.viewMandate(mandateId).user, seller);
+        RailTestMarket market = handler.market();
+        RailTestToken payment = handler.payment();
+        address buyer = address(0xCAFE);
+
+        payment.mint(address(market), 100);
+        uint256 sellerBalanceBefore = payment.balanceOf(seller);
+
+        BotRail.Trade memory t = BotRail.Trade({
+            user: seller,
+            botId: 1,
+            planId: 0,
+            adapter: address(market),
+            paymentToken: address(payment),
+            asset: asset
+        });
+
+        bytes memory order = abi.encode(buyer, uint256(100));
+        BotRail.Bot memory bot = rail.viewBot(1);
+
+        vm.prank(bot.botKey);
+        rail.sell(t, mandateId, 0, order);
+
+        assertEq(nft.ownerOf(42), buyer);
+        assertEq(payment.balanceOf(seller), sellerBalanceBefore + 97);
+        assertEq(payment.balanceOf(bot.feeRecipient), 2);
+        assertEq(payment.balanceOf(rail.owner()), 1);
+        assertEq(rail.viewMandate(mandateId).user, address(0));
     }
 
     function test_RejectedDeliveryRollsBackPaymentAndBudget() external {
@@ -473,5 +506,133 @@ contract BotRailInvariantTest is StdInvariant, Test {
         handler.checkRegistry();
         handler.checkAuthorizationAndStats();
         handler.checkSettlement();
+    }
+
+    struct SaleFixture {
+        BotRail rail;
+        RailTestNFT nft;
+        RailTestToken payment;
+        RailTestMarket market;
+        BotRail.Trade trade;
+        address seller;
+        address buyer;
+        address botKey;
+        bytes order;
+    }
+
+    function _prepareNftSale() internal returns (SaleFixture memory s) {
+        s.rail = handler.rail();
+        s.nft = handler.nft();
+        s.payment = handler.payment();
+        s.market = handler.market();
+        s.seller = handler.BUYER();
+        s.buyer = address(0xCAFE);
+        s.botKey = s.rail.viewBot(1).botKey;
+
+        s.nft.mint(s.seller, 42);
+        s.payment.mint(address(s.market), 100);
+
+        vm.prank(s.seller);
+        s.nft.approve(address(s.rail), 42);
+
+        s.trade = BotRail.Trade({
+            user: s.seller,
+            botId: 1,
+            planId: 0,
+            adapter: address(s.market),
+            paymentToken: address(s.payment),
+            asset: RailAsset(address(s.nft), 42, 1)
+        });
+
+        s.order = abi.encode(s.buyer, uint256(100));
+    }
+
+    function test_SellBelowMinNetRevertsAndKeepsMandate() external {
+        SaleFixture memory s = _prepareNftSale();
+        uint256 sellerBefore = s.payment.balanceOf(s.seller);
+
+        vm.prank(s.seller);
+        uint256 id = s.rail.createSellMandate(1, s.trade.asset, 98, 0);
+
+        vm.expectRevert(BotRail.LimitExceeded.selector);
+        vm.prank(s.botKey);
+        s.rail.sell(s.trade, id, 0, s.order);
+
+        assertEq(s.nft.ownerOf(42), s.seller);
+        assertEq(s.payment.balanceOf(s.seller), sellerBefore);
+        assertEq(s.payment.balanceOf(address(s.market)), 100);
+        assertEq(s.payment.balanceOf(address(s.rail)), 0);
+
+        BotRail.SellMandate memory mandate = s.rail.viewMandate(id);
+        assertEq(mandate.user, s.seller);
+        assertEq(mandate.minNet, 98);
+    }
+
+    function test_SellWithCancelledMandateReverts() external {
+        SaleFixture memory s = _prepareNftSale();
+
+        vm.startPrank(s.seller);
+        uint256 id = s.rail.createSellMandate(1, s.trade.asset, 97, 0);
+        s.rail.cancelSellMandate(id);
+        vm.stopPrank();
+
+        assertEq(s.rail.viewMandate(id).user, address(0));
+
+        vm.expectRevert(BotRail.InvalidMandate.selector);
+        vm.prank(s.botKey);
+        s.rail.sell(s.trade, id, 0, s.order);
+
+        assertEq(s.nft.ownerOf(42), s.seller);
+        assertEq(s.payment.balanceOf(address(s.market)), 100);
+    }
+
+    function test_SellCannotReuseExecutedMandate() external {
+        SaleFixture memory s = _prepareNftSale();
+        uint256 sellerBefore = s.payment.balanceOf(s.seller);
+
+        vm.prank(s.seller);
+        uint256 id = s.rail.createSellMandate(1, s.trade.asset, 97, 0);
+
+        vm.prank(s.botKey);
+        s.rail.sell(s.trade, id, 0, s.order);
+
+        assertEq(s.rail.viewMandate(id).user, address(0));
+
+        vm.expectRevert(BotRail.InvalidMandate.selector);
+        vm.prank(s.botKey);
+        s.rail.sell(s.trade, id, 0, s.order);
+
+        assertEq(s.nft.ownerOf(42), s.buyer);
+        assertEq(s.payment.balanceOf(s.seller), sellerBefore + 97);
+    }
+
+    function test_SellUnrestrictedWithoutMandate() external {
+        SaleFixture memory s = _prepareNftSale();
+        uint256 sellerBefore = s.payment.balanceOf(s.seller);
+
+        BotRail.Authorization memory settings = BotRail.Authorization({
+            paymentToken: address(0),
+            expiresAt: 0,
+            mode: BotRail.TradeMode.Unrestricted,
+            allowAnyAsset: true,
+            remainingBudget: 0,
+            maxPricePerBuy: 0
+        });
+
+        uint256[] memory planIds = new uint256[](1);
+        planIds[0] = 0;
+        address[] memory allowedAssets = new address[](0);
+
+        vm.prank(s.seller);
+        s.rail.authorizeBot(1, settings, planIds, allowedAssets);
+
+        vm.prank(s.botKey);
+        s.rail.sell(s.trade, 0, 0, s.order);
+
+        assertEq(s.nft.ownerOf(42), s.buyer);
+        assertEq(s.payment.balanceOf(s.seller), sellerBefore + 97);
+        assertEq(s.payment.balanceOf(s.rail.viewBot(1).feeRecipient), 2);
+        assertEq(s.payment.balanceOf(s.rail.owner()), 1);
+        assertEq(s.payment.balanceOf(address(s.rail)), 0);
     }
 }
