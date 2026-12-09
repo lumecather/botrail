@@ -100,7 +100,13 @@ contract BotRailHandler is Test {
     mapping(address => uint256) private feesPaidToService;
     mapping(uint256 => address) public expectedNFTOwner;
 
-    constructor(BotRail rail_, RailTestToken payment_, RailTestToken assetToken_, RailTestNFT nft_, RailTestMarket market_) {
+    constructor(
+        BotRail rail_,
+        RailTestToken payment_,
+        RailTestToken assetToken_,
+        RailTestNFT nft_,
+        RailTestMarket market_
+    ) {
         rail = rail_;
         payment = payment_;
         assetToken = assetToken_;
@@ -115,9 +121,8 @@ contract BotRailHandler is Test {
         address key = address(uint160(0x2000 + id));
         address recipient = feeRecipient(seed);
         vm.prank(owner);
-        (bool success, bytes memory result) = address(rail).call(
-            abi.encodeCall(rail.registerBot, (invalid ? address(0) : key, recipient))
-        );
+        (bool success, bytes memory result) =
+            address(rail).call(abi.encodeCall(rail.registerBot, (invalid ? address(0) : key, recipient)));
         _expect(success, result, invalid ? abi.encodeWithSelector(BotRail.ZeroAddress.selector) : bytes(""));
         if (invalid) return;
         assertEq(abi.decode(result, (uint256)), id);
@@ -209,8 +214,9 @@ contract BotRailHandler is Test {
         address[] memory allowedAssets = new address[](mode == 0 ? 1 : 0);
         if (mode == 0) allowedAssets[0] = seed % 4 < 2 ? address(nft) : address(assetToken);
         bytes memory errorData;
-        if (!bot.active) errorData = abi.encodeWithSelector(BotRail.BotNotActive.selector, id);
-        else if (!expectedPlans[id][planId].active) {
+        if (!bot.active) {
+            errorData = abi.encodeWithSelector(BotRail.BotNotActive.selector, id);
+        } else if (!expectedPlans[id][planId].active) {
             errorData = abi.encodeWithSelector(BotRail.PlanNotActive.selector, id, planId);
         }
         vm.prank(BUYER);
@@ -260,9 +266,8 @@ contract BotRailHandler is Test {
         scenario.maxTotal = tooExpensive ? scenario.total - 1 : scenario.total;
         bool useERC20 = (variant & 2) != 0;
         uint256 attempt = ++attempts;
-        RailAsset memory asset = useERC20
-            ? RailAsset(address(assetToken), 0, 1 + priceSeed % 10)
-            : RailAsset(address(nft), attempt, 1);
+        RailAsset memory asset =
+            useERC20 ? RailAsset(address(assetToken), 0, 1 + priceSeed % 10) : RailAsset(address(nft), attempt, 1);
         if (!useERC20) {
             nft.mint(address(market), attempt);
             expectedNFTOwner[attempt] = address(market);
@@ -288,11 +293,13 @@ contract BotRailHandler is Test {
     }
 
     function _submitPurchase(BotRail.Trade memory trade, PurchaseCase memory scenario, address key)
-        internal returns (bool)
+        internal
+        returns (bool)
     {
         bytes memory order = abi.encode(scenario.price, scenario.skipDelivery);
         bytes memory errorData = _purchaseError(trade, scenario);
-        bytes memory callData = scenario.direct ? abi.encodeCall(rail.buyNow, (trade, scenario.maxTotal, order))
+        bytes memory callData = scenario.direct
+            ? abi.encodeCall(rail.buyNow, (trade, scenario.maxTotal, order))
             : abi.encodeCall(rail.buy, (trade, scenario.maxTotal, order));
         vm.prank(scenario.wrongCaller ? OUTSIDER : (scenario.direct ? BUYER : key));
         (bool success, bytes memory result) = address(rail).call(callData);
@@ -301,7 +308,9 @@ contract BotRailHandler is Test {
     }
 
     function _purchaseError(BotRail.Trade memory trade, PurchaseCase memory scenario)
-        internal view returns (bytes memory)
+        internal
+        view
+        returns (bytes memory)
     {
         uint256 id = trade.botId;
         uint256 planId = trade.planId;
@@ -310,18 +319,25 @@ contract BotRailHandler is Test {
         if (scenario.wrongCaller) return abi.encodeWithSelector(BotRail.NotBotKey.selector);
         BotRail.Authorization storage auth = expectedAuth[id];
         bool limited = auth.mode == BotRail.TradeMode.Limited;
-        if (!scenario.direct && (
-            auth.mode == BotRail.TradeMode.None ||
-            (auth.expiresAt != 0 && auth.expiresAt <= block.timestamp) ||
-            selectedPlan[id] != planId
-        )) return abi.encodeWithSelector(BotRail.NoPermission.selector);
-        if (!expectedPlans[id][planId].active) return abi.encodeWithSelector(BotRail.PlanNotActive.selector, id, planId);
+        if (
+            !scenario.direct
+                && (auth.mode == BotRail.TradeMode.None
+                    || (auth.expiresAt != 0 && auth.expiresAt <= block.timestamp)
+                    || selectedPlan[id] != planId)
+        ) return abi.encodeWithSelector(BotRail.NoPermission.selector);
+        if (!expectedPlans[id][planId].active) {
+            return abi.encodeWithSelector(BotRail.PlanNotActive.selector, id, planId);
+        }
         if (!adapterEnabled) return abi.encodeWithSelector(BotRail.AdapterNotAllowed.selector);
         if (!scenario.direct && limited && !auth.allowAnyAsset && selectedAsset[id] != trade.asset.token) {
             return abi.encodeWithSelector(BotRail.NoPermission.selector);
         }
-        if (scenario.total > scenario.maxTotal || (!scenario.direct && limited &&
-            (scenario.price > auth.maxPricePerBuy || scenario.total > auth.remainingBudget))) {
+        if (
+            scenario.total > scenario.maxTotal
+                || (!scenario.direct
+                    && limited
+                    && (scenario.price > auth.maxPricePerBuy || scenario.total > auth.remainingBudget))
+        ) {
             return abi.encodeWithSelector(BotRail.LimitExceeded.selector);
         }
         if (scenario.skipDelivery) return abi.encodeWithSelector(BotRail.BadSettlement.selector);
@@ -329,8 +345,9 @@ contract BotRailHandler is Test {
     }
 
     function _expect(bool success, bytes memory result, bytes memory expectedError) internal pure {
-        if (expectedError.length == 0) assertTrue(success, "expected successful action");
-        else {
+        if (expectedError.length == 0) {
+            assertTrue(success, "expected successful action");
+        } else {
             assertFalse(success, "expected action to revert");
             assertEq(result, expectedError, "unexpected revert data");
         }
@@ -355,8 +372,14 @@ contract BotRailHandler is Test {
     function checkAuthorizationAndStats() external view {
         for (uint256 id = 1; id <= botCount; ++id) {
             {
-                (address token, uint64 expiresAt, BotRail.TradeMode mode, bool anyAsset, uint256 budget, uint256 maxPrice) =
-                    rail.authorizations(BUYER, id);
+                (
+                    address token,
+                    uint64 expiresAt,
+                    BotRail.TradeMode mode,
+                    bool anyAsset,
+                    uint256 budget,
+                    uint256 maxPrice
+                ) = rail.authorizations(BUYER, id);
                 assertEq(abi.encode(token, expiresAt, mode, anyAsset, budget, maxPrice), abi.encode(expectedAuth[id]));
             }
             assertEq(rail.authorizationVersion(BUYER, id), expectedVersion[id]);
@@ -368,9 +391,17 @@ contract BotRailHandler is Test {
                     assertEq(rail.allowedAssetVersion(BUYER, id, selectedAsset[id]), version);
                 }
             }
-            (uint256 buys, uint256 sells, uint256 buyVolume, uint256 sellVolume, uint256 serviceFees, uint256 protocolFees) =
-                rail.stats(id, address(payment));
-            assertEq(abi.encode(buys, sells, buyVolume, sellVolume, serviceFees, protocolFees), abi.encode(expectedStats[id]));
+            (
+                uint256 buys,
+                uint256 sells,
+                uint256 buyVolume,
+                uint256 sellVolume,
+                uint256 serviceFees,
+                uint256 protocolFees
+            ) = rail.stats(id, address(payment));
+            assertEq(
+                abi.encode(buys, sells, buyVolume, sellVolume, serviceFees, protocolFees), abi.encode(expectedStats[id])
+            );
         }
     }
 
@@ -469,12 +500,7 @@ contract BotRailInvariantTest is StdInvariant, Test {
         uint256 sellerBalanceBefore = payment.balanceOf(seller);
 
         BotRail.Trade memory t = BotRail.Trade({
-            user: seller,
-            botId: 1,
-            planId: 0,
-            adapter: address(market),
-            paymentToken: address(payment),
-            asset: asset
+            user: seller, botId: 1, planId: 0, adapter: address(market), paymentToken: address(payment), asset: asset
         });
 
         bytes memory order = abi.encode(buyer, uint256(100));

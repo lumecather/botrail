@@ -25,7 +25,10 @@ interface IBotRailAdapter {
     /// @param asset Asset contract, token ID and quantity as encoded in RailAsset.
     /// @param order Order data encoded for the selected adapter.
     /// @return price Price in the smallest unit of payment, excluding protocol and service fees.
-    function quoteBuy(address payment, RailAsset calldata asset, bytes calldata order) external view returns (uint256 price);
+    function quoteBuy(address payment, RailAsset calldata asset, bytes calldata order)
+        external
+        view
+        returns (uint256 price);
     /// @notice Fills the order funded by BotRail and delivers the asset to the buyer.
     /// @dev The adapter must match the payment token, asset, price and recipient against the order and restrict execution to the trusted BotRail contract.
     /// @param payment ERC-20 token whose smallest unit is used for the price and fees.
@@ -57,7 +60,10 @@ contract BotRail is Ownable, ReentrancyGuard {
     uint256 private constant BPS = 10_000;
 
     /// @dev Asset types supported for order execution.
-    enum AssetKind { ERC20, ERC721 }
+    enum AssetKind {
+        ERC20,
+        ERC721
+    }
     /// @notice Whether the protocol permits trades through the adapter.
     mapping(address => bool) public adapterAllowed;
 
@@ -89,6 +95,7 @@ contract BotRail is Ownable, ReentrancyGuard {
         uint256 service;
         uint256 protocol;
     }
+
     /// @dev Totals for successful trades executed while counters were enabled.
     struct Stats {
         uint256 buys;
@@ -138,7 +145,15 @@ contract BotRail is Ownable, ReentrancyGuard {
     /// @param trade Parameters of the completed trade.
     /// @param gross Gross trade price before fees.
     /// @param fees Service and protocol fees in the settlement token.
-    event TradeExecuted(uint256 indexed botId, address indexed user, address indexed payment, bool isBuy, Trade trade, uint256 gross, Fees fees);
+    event TradeExecuted(
+        uint256 indexed botId,
+        address indexed user,
+        address indexed payment,
+        bool isBuy,
+        Trade trade,
+        uint256 gross,
+        Fees fees
+    );
 
     /// @dev Stores the bot owner, execution key, service fee recipient and bot settings.
     struct Bot {
@@ -397,17 +412,25 @@ contract BotRail is Ownable, ReentrancyGuard {
     /// @param settings Authorization mode, expiry and trading limits.
     /// @param planIds Active plans whose fee rates the user accepts.
     /// @param allowedAssets Assets permitted in Limited mode. Supply an empty list when allowing any asset.
-    function authorizeBot(uint256 botId, Authorization calldata settings, uint256[] calldata planIds, address[] calldata allowedAssets) external {
+    function authorizeBot(
+        uint256 botId,
+        Authorization calldata settings,
+        uint256[] calldata planIds,
+        address[] calldata allowedAssets
+    ) external {
         if (!bots[botId].active) revert BotNotActive(botId);
         if (settings.mode == TradeMode.None) revert TradeModIsNone();
         if (settings.mode == TradeMode.Limited) {
             _requireCurrency(settings.paymentToken);
-        } else if (settings.paymentToken != address(0) || settings.remainingBudget != 0 || settings.maxPricePerBuy != 0) {
+        } else if (settings.paymentToken != address(0) || settings.remainingBudget != 0 || settings.maxPricePerBuy != 0)
+        {
             revert InvalidConfig();
         }
         if (settings.expiresAt != 0 && settings.expiresAt <= block.timestamp) revert InvalidExpiry(settings.expiresAt);
         if (planIds.length == 0) revert NoPlansSelected();
-        if ((settings.mode == TradeMode.Unrestricted || settings.allowAnyAsset) && allowedAssets.length != 0) revert UnexpectedAssetList();
+        if ((settings.mode == TradeMode.Unrestricted || settings.allowAnyAsset) && allowedAssets.length != 0) {
+            revert UnexpectedAssetList();
+        }
         uint256 planCount = bots[botId].planCount;
         uint64 version = ++authorizationVersion[msg.sender][botId];
         for (uint256 i = 0; i < planIds.length; ++i) {
@@ -417,10 +440,7 @@ contract BotRail is Ownable, ReentrancyGuard {
             Plan storage plan = plans[botId][planId];
             if (!plan.active) revert PlanNotActive(botId, planId);
 
-            acceptedPlans[msg.sender][botId][planId] = AcceptedPlan({
-                version: version,
-                feeBps: plan.feeBps
-            });
+            acceptedPlans[msg.sender][botId][planId] = AcceptedPlan({version: version, feeBps: plan.feeBps});
         }
 
         for (uint256 i = 0; i < allowedAssets.length; ++i) {
@@ -463,9 +483,10 @@ contract BotRail is Ownable, ReentrancyGuard {
     /// @dev Rejects addresses without code, contracts identifying as NFTs and contracts without the expected totalSupply response. These checks cannot establish ERC-20 compliance.
     /// @param token Token contract address.
     function _requireCurrency(address token) internal view {
-        if (token.code.length == 0
-            || ERC165Checker.supportsERC165InterfaceUnchecked(token, type(IERC721).interfaceId)
-            || ERC165Checker.supportsERC165InterfaceUnchecked(token, type(IERC1155).interfaceId)) {
+        if (
+            token.code.length == 0 || ERC165Checker.supportsERC165InterfaceUnchecked(token, type(IERC721).interfaceId)
+                || ERC165Checker.supportsERC165InterfaceUnchecked(token, type(IERC1155).interfaceId)
+        ) {
             revert UnsupportedAsset();
         }
         (bool ok, bytes memory data) = token.staticcall(abi.encodeCall(IERC20.totalSupply, ()));
@@ -503,7 +524,10 @@ contract BotRail is Ownable, ReentrancyGuard {
         if (version == 0 || accepted.version != version) revert NoPermission();
         if (!plans[t.botId][t.planId].active) revert PlanNotActive(t.botId, t.planId);
         if (!adapterAllowed[t.adapter]) revert AdapterNotAllowed();
-        if (a.mode == TradeMode.Limited && !a.allowAnyAsset && allowedAssetVersion[t.user][t.botId][t.asset.token] != version) revert NoPermission();
+        if (
+            a.mode == TradeMode.Limited && !a.allowAnyAsset
+                && allowedAssetVersion[t.user][t.botId][t.asset.token] != version
+        ) revert NoPermission();
         return accepted.feeBps;
     }
 
@@ -527,8 +551,10 @@ contract BotRail is Ownable, ReentrancyGuard {
         uint256 toBefore = token.balanceOf(to);
         if (from == address(this)) token.safeTransfer(to, amount);
         else token.safeTransferFrom(from, to, amount);
-        if (fromBefore < amount || token.balanceOf(from) != fromBefore - amount
-            || token.balanceOf(to) != toBefore + amount) revert BadSettlement();
+        if (
+            fromBefore < amount || token.balanceOf(from) != fromBefore - amount
+                || token.balanceOf(to) != toBefore + amount
+        ) revert BadSettlement();
     }
 
     /// @dev Pays the service and the current protocol owner in the settlement token.
@@ -546,7 +572,9 @@ contract BotRail is Ownable, ReentrancyGuard {
     /// @param kind Validated asset type.
     /// @param price Purchase price in the settlement token before fees.
     /// @param order Order data encoded for the selected adapter.
-    function _buyAtMarket(Trade calldata t, IERC20 payment, AssetKind kind, uint256 price, bytes calldata order) internal {
+    function _buyAtMarket(Trade calldata t, IERC20 payment, AssetKind kind, uint256 price, bytes calldata order)
+        internal
+    {
         uint256 beforeAsset;
         if (kind == AssetKind.ERC721) {
             if (IERC721(t.asset.token).ownerOf(t.asset.id) == t.user) revert BadSettlement();
@@ -605,7 +633,9 @@ contract BotRail is Ownable, ReentrancyGuard {
     /// @param order Order data encoded for the selected adapter.
     /// @param rate Applicable service fee rate in basis points.
     /// @param botOrder True for an authorized bot purchase and false for a direct purchase by the caller.
-    function _executeBuy(Trade calldata t, uint256 maxTotal, bytes calldata order, uint16 rate, bool botOrder) internal {
+    function _executeBuy(Trade calldata t, uint256 maxTotal, bytes calldata order, uint16 rate, bool botOrder)
+        internal
+    {
         IERC20 payment = IERC20(t.paymentToken);
         AssetKind kind = _checkAsset(t.asset, address(payment));
         uint256 price = IBotRailAdapter(t.adapter).quoteBuy(address(payment), t.asset, order);
@@ -628,7 +658,10 @@ contract BotRail is Ownable, ReentrancyGuard {
     /// @param minNet Minimum proceeds the user must receive after both fees.
     /// @param expiresAt Unix expiry timestamp. Zero means the mandate has no separate expiry.
     /// @return id ID of the new sell mandate.
-    function createSellMandate(uint256 botId, RailAsset calldata asset, uint256 minNet, uint64 expiresAt) external returns (uint256 id) {
+    function createSellMandate(uint256 botId, RailAsset calldata asset, uint256 minNet, uint64 expiresAt)
+        external
+        returns (uint256 id)
+    {
         Authorization storage a = authorizations[msg.sender][botId];
         if (a.mode != TradeMode.Limited || !bots[botId].active) revert NoPermission();
         if (a.expiresAt != 0 && a.expiresAt <= block.timestamp) revert InvalidExpiry(a.expiresAt);
@@ -667,9 +700,13 @@ contract BotRail is Ownable, ReentrancyGuard {
             return 0;
         }
         SellMandate storage m = mandates[id];
-        if (m.user != t.user || m.botId != t.botId || m.version != authorizationVersion[t.user][t.botId]) revert InvalidMandate();
+        if (m.user != t.user || m.botId != t.botId || m.version != authorizationVersion[t.user][t.botId]) {
+            revert InvalidMandate();
+        }
         if (m.expiresAt != 0 && m.expiresAt <= block.timestamp) revert InvalidExpiry(m.expiresAt);
-        if (m.asset.token != t.asset.token || m.asset.id != t.asset.id || m.asset.amount != t.asset.amount) revert InvalidMandate();
+        if (m.asset.token != t.asset.token || m.asset.id != t.asset.id || m.asset.amount != t.asset.amount) {
+            revert InvalidMandate();
+        }
         minNet = m.minNet;
         delete mandates[id];
         emit MandateClosed(id, true);
@@ -681,7 +718,10 @@ contract BotRail is Ownable, ReentrancyGuard {
     /// @param kind Validated asset type.
     /// @param order Order data encoded for the selected adapter.
     /// @return gross Gross proceeds in the settlement token's smallest unit.
-    function _sellAtMarket(Trade calldata t, IERC20 payment, AssetKind kind, bytes calldata order) internal returns (uint256 gross) {
+    function _sellAtMarket(Trade calldata t, IERC20 payment, AssetKind kind, bytes calldata order)
+        internal
+        returns (uint256 gross)
+    {
         uint256 beforePayment = payment.balanceOf(address(this));
         if (kind == AssetKind.ERC721) {
             IERC721(t.asset.token).safeTransferFrom(t.user, t.adapter, t.asset.id);
@@ -700,7 +740,10 @@ contract BotRail is Ownable, ReentrancyGuard {
     /// @param mandateId Sell mandate ID in Limited mode or zero in Unrestricted mode.
     /// @param minNetFromBot Additional minimum net proceeds required by the bot.
     /// @param order Order data encoded for the selected adapter.
-    function sell(Trade calldata t, uint256 mandateId, uint256 minNetFromBot, bytes calldata order) external nonReentrant {
+    function sell(Trade calldata t, uint256 mandateId, uint256 minNetFromBot, bytes calldata order)
+        external
+        nonReentrant
+    {
         uint16 rate = _checkPermission(t);
         IERC20 payment = IERC20(t.paymentToken);
         AssetKind kind = _checkAsset(t.asset, address(payment));

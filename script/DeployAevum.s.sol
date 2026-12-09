@@ -52,8 +52,9 @@ contract DeployAevum is Script {
         assets[0] = address(market.collection());
         vm.startBroadcast();
         require(USD.approve(address(rail), TOTAL), "Approve failed");
-        rail.authorizeBot(1, BotRail.Authorization(address(USD), 0, BotRail.TradeMode.Limited,
-            false, BUDGET, PRICE), plans, assets);
+        rail.authorizeBot(
+            1, BotRail.Authorization(address(USD), 0, BotRail.TradeMode.Limited, false, BUDGET, PRICE), plans, assets
+        );
         vm.stopBroadcast();
     }
 
@@ -61,8 +62,9 @@ contract DeployAevum is Script {
         BotRail rail = BotRail(market.rail());
         require(!market.closed() && market.askingPrice() == PRICE, "Listing unavailable");
         require(buyer != market.seller() && USD.balanceOf(buyer) >= TOTAL, "Check buyer");
-        BotRail.Trade memory t = BotRail.Trade(buyer, 1, 0, address(market), address(USD),
-            RailAsset(address(market.collection()), market.tokenId(), 1));
+        BotRail.Trade memory t = BotRail.Trade(
+            buyer, 1, 0, address(market), address(USD), RailAsset(address(market.collection()), market.tokenId(), 1)
+        );
         vm.startBroadcast();
         rail.buy(t, TOTAL, "");
         vm.stopBroadcast();

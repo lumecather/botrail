@@ -33,8 +33,12 @@ contract DemoMarketAdapterTest is Test {
         pay.mint(BUYER, 120);
         vm.startPrank(BUYER);
         pay.approve(address(rail), 120);
-        rail.authorizeBot(id, BotRail.Authorization(address(pay), 0, BotRail.TradeMode.Limited,
-            true, 120, 100), plans, new address[](0));
+        rail.authorizeBot(
+            id,
+            BotRail.Authorization(address(pay), 0, BotRail.TradeMode.Limited, true, 120, 100),
+            plans,
+            new address[](0)
+        );
         vm.stopPrank();
     }
 

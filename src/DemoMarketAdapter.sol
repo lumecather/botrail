@@ -32,9 +32,10 @@ contract DemoMarketAdapter is IBotRailAdapter {
 
     /// @dev Deploy from the seller wallet, then approve this adapter on the NFT contract.
     constructor(address rail_, IERC721 collection_, uint256 id_, IERC20 currency_, uint256 price_) {
-        if (rail_.code.length == 0 || address(currency_).code.length == 0 ||
-            address(collection_) == address(currency_) || price_ == 0 ||
-            collection_.ownerOf(id_) != msg.sender) revert InvalidListing();
+        if (
+            rail_.code.length == 0 || address(currency_).code.length == 0 || address(collection_) == address(currency_)
+                || price_ == 0 || collection_.ownerOf(id_) != msg.sender
+        ) revert InvalidListing();
         rail = rail_;
         seller = msg.sender;
         collection = collection_;
@@ -52,14 +53,18 @@ contract DemoMarketAdapter is IBotRailAdapter {
 
     /// @dev The listing is identified by this adapter's address, so order must be empty.
     function quoteBuy(address payment, RailAsset calldata asset, bytes calldata order)
-        external view override returns (uint256)
+        external
+        view
+        override
+        returns (uint256)
     {
         _checkListing(payment, asset, order);
         return askingPrice;
     }
 
     function buy(address payment, RailAsset calldata asset, address buyer, uint256 price, bytes calldata order)
-        external override
+        external
+        override
     {
         if (msg.sender != rail) revert OnlyRail();
         _checkListing(payment, asset, order);
@@ -83,7 +88,9 @@ contract DemoMarketAdapter is IBotRailAdapter {
 
     function _checkListing(address payment, RailAsset calldata asset, bytes calldata order) private view {
         if (closed) revert ListingClosed();
-        if (payment != address(currency) || asset.token != address(collection) ||
-            asset.id != tokenId || asset.amount != 1 || order.length != 0) revert WrongOrder();
+        if (
+            payment != address(currency) || asset.token != address(collection) || asset.id != tokenId
+                || asset.amount != 1 || order.length != 0
+        ) revert WrongOrder();
     }
 }
