@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="BotRail demo for the QDay Aevum Builder Challenge">
+  <title>BotRail · NFT checkout</title>
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./vendor/ethers.umd.min.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <header>
+    <a class="brand" href="./">Bot<span>Rail</span></a>
+    <div class="top-actions"><span class="network">QDay Aevum</span><button id="connect">Connect wallet</button></div>
+  </header>
+  <main>
+    <section class="intro">
+      <h1>NFT checkout</h1>
+      <p>Set the spending rules. Let your bot execute the trade.</p>
+    </section>
+    <div class="grid">
+      <section class="card asset" aria-labelledby="nft-title">
+        <div class="asset-display"><span>ERC-721</span><strong>#<span id="token-id">42</span></strong></div>
+        <div class="card-body">
+          <div class="row"><h2 id="nft-title">BotRail Demo NFT</h2><span id="state" class="pill">Completed demo</span></div>
+          <dl><div><dt>Current owner</dt><dd id="owner">Awaiting chain check</dd></div></dl>
+          <a id="receipt" href="#" hidden target="_blank" rel="noopener">View purchase transaction ↗</a>
+        </div>
+      </section>
+      <section class="card card-body" aria-labelledby="summary">
+        <h2 id="summary">Trade summary</h2>
+        <dl>
+          <div><dt>Seller receives</dt><dd id="price">0.50 tUSD8</dd></div>
+          <div><dt>Service fee</dt><dd id="service">0.01 tUSD8</dd></div>
+          <div><dt>Protocol fee</dt><dd id="protocol">0.005 tUSD8</dd></div>
+          <div class="total"><dt>Total paid</dt><dd id="total">0.515 tUSD8</dd></div>
+          <div><dt id="budget-label">Budget after purchase</dt><dd id="budget">0.085 tUSD8</dd></div>
+        </dl>
+        <form id="trade-form" hidden>
+          <label for="buyer">Buyer wallet</label>
+          <input id="buyer" placeholder="0x…" autocomplete="off" spellcheck="false">
+          <div class="buttons"><button id="authorize" type="button" disabled>Authorize bot</button><button id="buy" type="button" disabled>Execute as bot</button></div>
+          <p>Authorize with the buyer wallet. Switch to the registered bot wallet to execute.</p>
+        </form>
+        <p id="status" role="status" aria-live="polite">Checking Aevum…</p>
+      </section>
+    </div>
+    <details>
+      <summary>Open another demo listing</summary>
+      <form id="listing-form">
+        <label for="market">DemoMarketAdapter address</label>
+        <div class="buttons"><input id="market" required placeholder="0x…" autocomplete="off" spellcheck="false"><button>Open listing</button></div>
+        <p>Use a fresh adapter approved by the deployed BotRail contract.</p>
+      </form>
+    </details>
+  </main>
+  <footer><a href="https://github.com/lumecather/botrail">Source on GitHub ↗</a><a href="https://explorer-test.qday.info/address/0x3894926B4ce70Fb023d53Acb44bf500578B6dC7c">BotRail contract ↗</a></footer>
+</body>
+</html>
