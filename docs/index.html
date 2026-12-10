@@ -23,7 +23,7 @@
       <section class="card asset" aria-labelledby="nft-title">
         <div class="asset-display"><span>ERC-721</span><strong>#<span id="token-id">42</span></strong></div>
         <div class="card-body">
-          <div class="row"><h2 id="nft-title">BotRail Demo NFT</h2><span id="state" class="pill">Completed demo</span></div>
+          <div class="row"><h2 id="nft-title">BotRail Demo NFT</h2><span id="state" class="pill">Checking listing</span></div>
           <dl><div><dt>Current owner</dt><dd id="owner">Awaiting chain check</dd></div></dl>
           <a id="receipt" href="#" hidden target="_blank" rel="noopener">View purchase transaction ↗</a>
         </div>
@@ -31,21 +31,32 @@
       <section class="card card-body" aria-labelledby="summary">
         <h2 id="summary">Trade summary</h2>
         <dl>
-          <div><dt>Seller receives</dt><dd id="price">0.50 tUSD8</dd></div>
-          <div><dt>Service fee</dt><dd id="service">0.01 tUSD8</dd></div>
-          <div><dt>Protocol fee</dt><dd id="protocol">0.005 tUSD8</dd></div>
-          <div class="total"><dt>Total paid</dt><dd id="total">0.515 tUSD8</dd></div>
-          <div><dt id="budget-label">Budget after purchase</dt><dd id="budget">0.085 tUSD8</dd></div>
+          <div><dt>Seller receives</dt><dd id="price">—</dd></div>
+          <div><dt>Service fee</dt><dd id="service">—</dd></div>
+          <div><dt>Protocol fee</dt><dd id="protocol">—</dd></div>
+          <div class="total"><dt>Total paid</dt><dd id="total">—</dd></div>
+          <div><dt id="budget-label">Budget after purchase</dt><dd id="budget">—</dd></div>
         </dl>
+        <div id="review" hidden>
+          <div class="buttons"><button id="verify" type="button">Verify settlement</button><button id="replay" type="button">Test a lower spend cap</button></div>
+          <p>These checks read Aevum. No wallet or test tokens are needed.</p>
+        </div>
         <form id="trade-form" hidden>
           <label for="buyer">Buyer wallet</label>
           <input id="buyer" placeholder="0x…" autocomplete="off" spellcheck="false">
-          <div class="buttons"><button id="authorize" type="button" disabled>Authorize bot</button><button id="buy" type="button" disabled>Execute as bot</button></div>
-          <p>Authorize with the buyer wallet. Switch to the registered bot wallet to execute.</p>
+          <label for="spend">Authorization budget (tUSD8)</label>
+          <input id="spend" inputmode="decimal" autocomplete="off">
+          <div class="buttons"><button id="authorize" type="button" disabled>Authorize bot</button><button id="simulate" type="button" disabled>Simulate purchase</button><button id="buy" type="button" disabled>Execute as bot</button></div>
+          <p>Authorize with the buyer wallet. Anyone can simulate the purchase. The registered bot wallet signs the real trade.</p>
         </form>
         <p id="status" role="status" aria-live="polite">Checking Aevum…</p>
       </section>
     </div>
+    <nav class="demo-links" aria-label="Recorded purchases">
+      <a href="./">Browser demo receipt</a>
+      <a href="./?proof=original">Initial deployment receipt</a>
+      <a href="https://youtu.be/vVlQzTpdds8">Watch the walkthrough ↗</a>
+    </nav>
     <details>
       <summary>Open another demo listing</summary>
       <form id="listing-form">
